@@ -1,0 +1,485 @@
+AWSTemplateFormatVersion: "2010-09-09"
+Transform: AWS::Serverless-2016-10-31
+Description: >
+  SE 4458 Assignment 3 - Serverless University Course Registration System
+  (S3 + EventBridge + Step Functions + Lambda + DynamoDB + EventBridge Scheduler).
+
+Parameters:
+  ActiveSemester:
+    Type: String
+    Default: 2026-FALL
+    Description: Semester that is currently open for registration.
+  FaultInjectionEnabled:
+    Type: String
+    Default: "true"
+    AllowedValues: ["true", "false"]
+    Description: Allow testOptions.simulateFailure in registration files (tests T9/T10). Set to false in production.
+  ReportScheduleExpression:
+    Type: String
+    Default: rate(5 minutes)
+    Description: EventBridge Scheduler expression for the reporting workflow.
+  ReportWindowMinutes:
+    Type: Number
+    Default: 5
+    Description: Length of the "current period" in the report. Keep equal to the schedule rate.
+  ReportScheduleState:
+    Type: String
+    Default: ENABLED
+    AllowedValues: [ENABLED, DISABLED]
+    Description: Set to DISABLED after recording the demo to stop the scheduler.
+
+Globals:
+  Function:
+    Runtime: python3.12
+    Architectures: [arm64]
+    MemorySize: 256
+    Timeout: 20
+    Tracing: Active
+    Handler: app.handler
+    Layers:
+      - !Ref CommonLayer
+    Environment:
+      Variables:
+        STUDENTS_TABLE: !Ref StudentsTable
+        COURSES_TABLE: !Ref CoursesTable
+        SECTIONS_TABLE: !Ref CourseSectionsTable
+        HISTORY_TABLE: !Ref AcademicHistoryTable
+        ENROLLMENTS_TABLE: !Ref EnrollmentsTable
+        STUDENT_TERMS_TABLE: !Ref StudentTermsTable
+        REGISTRATIONS_TABLE: !Ref RegistrationsTable
+        REGISTRATION_ITEMS_TABLE: !Ref RegistrationItemsTable
+        ACTIVE_SEMESTER: !Ref ActiveSemester
+        FAULT_INJECTION_ENABLED: !Ref FaultInjectionEnabled
+        LOG_LEVEL: INFO
+
+Resources:
+  # ---------------------------------------------------------------- S3
+  RegistrationBucket:
+    Type: AWS::S3::Bucket
+    Properties:
+      NotificationConfiguration:
+        EventBridgeConfiguration:
+          EventBridgeEnabled: true          # S3 sends "Object Created" events to EventBridge
+      PublicAccessBlockConfiguration:
+        BlockPublicAcls: true
+        BlockPublicPolicy: true
+        IgnorePublicAcls: true
+        RestrictPublicBuckets: true
+      BucketEncryption:
+        ServerSideEncryptionConfiguration:
+          - ServerSideEncryptionByDefault: { SSEAlgorithm: AES256 }
+
+  ReportsBucket:
+    Type: AWS::S3::Bucket
+    Properties:
+      PublicAccessBlockConfiguration:
+        BlockPublicAcls: true
+        BlockPublicPolicy: true
+        IgnorePublicAcls: true
+        RestrictPublicBuckets: true
+      BucketEncryption:
+        ServerSideEncryptionConfiguration:
+          - ServerSideEncryptionByDefault: { SSEAlgorithm: AES256 }
+
+  # ---------------------------------------------------------------- DynamoDB
+  StudentsTable:
+    Type: AWS::DynamoDB::Table
+    Properties:
+      BillingMode: PAY_PER_REQUEST
+      AttributeDefinitions:
+        - { AttributeName: studentId, AttributeType: S }
+      KeySchema:
+        - { AttributeName: studentId, KeyType: HASH }
+
+  CoursesTable:
+    Type: AWS::DynamoDB::Table
+    Properties:
+      BillingMode: PAY_PER_REQUEST
+      AttributeDefinitions:
+        - { AttributeName: courseId, AttributeType: S }
+      KeySchema:
+        - { AttributeName: courseId, KeyType: HASH }
+
+  CourseSectionsTable:
+    Type: AWS::DynamoDB::Table
+    Properties:
+      BillingMode: PAY_PER_REQUEST
+      AttributeDefinitions:
+        - { AttributeName: courseId, AttributeType: S }
+        - { AttributeName: sectionKey, AttributeType: S }   # "<semester>#<sectionId>"
+      KeySchema:
+        - { AttributeName: courseId, KeyType: HASH }
+        - { AttributeName: sectionKey, KeyType: RANGE }
+
+  AcademicHistoryTable:
+    Type: AWS::DynamoDB::Table
+    Properties:
+      BillingMode: PAY_PER_REQUEST
+      AttributeDefinitions:
+        - { AttributeName: studentId, AttributeType: S }
+        - { AttributeName: courseId, AttributeType: S }
+      KeySchema:
+        - { AttributeName: studentId, KeyType: HASH }
+        - { AttributeName: courseId, KeyType: RANGE }
+
+  EnrollmentsTable:
+    Type: AWS::DynamoDB::Table
+    Properties:
+      BillingMode: PAY_PER_REQUEST
+      AttributeDefinitions:
+        - { AttributeName: studentTerm, AttributeType: S }  # "<studentId>#<semester>"
+        - { AttributeName: courseId, AttributeType: S }
+      KeySchema:
+        - { AttributeName: studentTerm, KeyType: HASH }
+        - { AttributeName: courseId, KeyType: RANGE }
+
+  StudentTermsTable:
+    Type: AWS::DynamoDB::Table
+    Properties:
+      BillingMode: PAY_PER_REQUEST
+      AttributeDefinitions:
+        - { AttributeName: studentId, AttributeType: S }
+        - { AttributeName: semester, AttributeType: S }
+      KeySchema:
+        - { AttributeName: studentId, KeyType: HASH }
+        - { AttributeName: semester, KeyType: RANGE }
+
+  RegistrationsTable:
+    Type: AWS::DynamoDB::Table
+    Properties:
+      BillingMode: PAY_PER_REQUEST
+      AttributeDefinitions:
+        - { AttributeName: registrationId, AttributeType: S }
+        - { AttributeName: semester, AttributeType: S }
+        - { AttributeName: receivedAt, AttributeType: S }
+      KeySchema:
+        - { AttributeName: registrationId, KeyType: HASH }
+      GlobalSecondaryIndexes:
+        - IndexName: SemesterIndex
+          KeySchema:
+            - { AttributeName: semester, KeyType: HASH }
+            - { AttributeName: receivedAt, KeyType: RANGE }
+          Projection: { ProjectionType: ALL }
+
+  RegistrationItemsTable:
+    Type: AWS::DynamoDB::Table
+    Properties:
+      BillingMode: PAY_PER_REQUEST
+      AttributeDefinitions:
+        - { AttributeName: registrationId, AttributeType: S }
+        - { AttributeName: itemKey, AttributeType: S }      # "<courseId>#<sectionId>"
+      KeySchema:
+        - { AttributeName: registrationId, KeyType: HASH }
+        - { AttributeName: itemKey, KeyType: RANGE }
+
+  # ---------------------------------------------------------------- Shared code
+  CommonLayer:
+    Type: AWS::Serverless::LayerVersion
+    Properties:
+      Description: Shared validation, business rules and DynamoDB helpers (regcommon package)
+      ContentUri: src/layers/common/
+      CompatibleRuntimes: [python3.12]
+      CompatibleArchitectures: [arm64]
+
+  # ---------------------------------------------------------------- Lambda functions (registration)
+  LoadRequestFunction:
+    Type: AWS::Serverless::Function
+    Properties:
+      Description: Read the registration file from S3 and validate its structure
+      CodeUri: src/functions/load_request/
+      Policies:
+        - S3ReadPolicy: { BucketName: !Ref RegistrationBucket }
+
+  ClaimRegistrationFunction:
+    Type: AWS::Serverless::Function
+    Properties:
+      Description: Idempotency guard - create the registration record or detect a duplicate
+      CodeUri: src/functions/claim_registration/
+      Policies:
+        - DynamoDBCrudPolicy: { TableName: !Ref RegistrationsTable }
+
+  CheckStudentEligibilityFunction:
+    Type: AWS::Serverless::Function
+    Properties:
+      Description: Check that the student exists, is ACTIVE and the semester is open
+      CodeUri: src/functions/check_student_eligibility/
+      Policies:
+        - DynamoDBReadPolicy: { TableName: !Ref StudentsTable }
+
+  CheckTuitionFunction:
+    Type: AWS::Serverless::Function
+    Properties:
+      Description: Check that the student has no outstanding tuition
+      CodeUri: src/functions/check_tuition/
+      Policies:
+        - DynamoDBReadPolicy: { TableName: !Ref StudentsTable }
+
+  LoadStudentContextFunction:
+    Type: AWS::Serverless::Function
+    Properties:
+      Description: Load academic history, current enrolments and registered credits
+      CodeUri: src/functions/load_student_context/
+      Policies:
+        - DynamoDBReadPolicy: { TableName: !Ref AcademicHistoryTable }
+        - DynamoDBReadPolicy: { TableName: !Ref EnrollmentsTable }
+        - DynamoDBReadPolicy: { TableName: !Ref StudentTermsTable }
+
+  EvaluateCourseFunction:
+    Type: AWS::Serverless::Function
+    Properties:
+      Description: Evaluate one requested course (existence, completed, prerequisites, capacity)
+      CodeUri: src/functions/evaluate_course/
+      Policies:
+        - DynamoDBReadPolicy: { TableName: !Ref CoursesTable }
+        - DynamoDBReadPolicy: { TableName: !Ref CourseSectionsTable }
+
+  PlanEnrollmentFunction:
+    Type: AWS::Serverless::Function
+    Properties:
+      Description: Resolve timetable conflicts and the credit limit across courses
+      CodeUri: src/functions/plan_enrollment/
+
+  EnrollCourseFunction:
+    Type: AWS::Serverless::Function
+    Properties:
+      Description: Atomic enrolment transaction (enrolment + capacity + credits)
+      CodeUri: src/functions/enroll_course/
+      Policies:
+        - DynamoDBCrudPolicy: { TableName: !Ref EnrollmentsTable }
+        - DynamoDBCrudPolicy: { TableName: !Ref CourseSectionsTable }
+        - DynamoDBCrudPolicy: { TableName: !Ref StudentTermsTable }
+
+  FinalizeRegistrationFunction:
+    Type: AWS::Serverless::Function
+    Properties:
+      Description: Persist the final registration result and per-course items
+      CodeUri: src/functions/finalize_registration/
+      Policies:
+        - DynamoDBCrudPolicy: { TableName: !Ref RegistrationsTable }
+        - DynamoDBCrudPolicy: { TableName: !Ref RegistrationItemsTable }
+
+  SendNotificationFunction:
+    Type: AWS::Serverless::Function
+    Properties:
+      Description: Simulated student notification
+      CodeUri: src/functions/send_notification/
+      Policies:
+        - DynamoDBCrudPolicy: { TableName: !Ref RegistrationsTable }
+
+  HandleFailureFunction:
+    Type: AWS::Serverless::Function
+    Properties:
+      Description: Record a failed registration with the failing step and error
+      CodeUri: src/functions/handle_failure/
+      Policies:
+        - DynamoDBCrudPolicy: { TableName: !Ref RegistrationsTable }
+
+  # ---------------------------------------------------------------- Lambda functions (reporting)
+  ReportRegistrationStatsFunction:
+    Type: AWS::Serverless::Function
+    Properties:
+      Description: Registration counts for the report
+      CodeUri: src/functions/report_registration_stats/
+      Policies:
+        - DynamoDBReadPolicy: { TableName: !Ref RegistrationsTable }
+
+  ReportSectionOccupancyFunction:
+    Type: AWS::Serverless::Function
+    Properties:
+      Description: Section occupancy for the report
+      CodeUri: src/functions/report_section_occupancy/
+      Policies:
+        - DynamoDBReadPolicy: { TableName: !Ref CourseSectionsTable }
+
+  PublishReportFunction:
+    Type: AWS::Serverless::Function
+    Properties:
+      Description: Build the summary report and store it in S3
+      CodeUri: src/functions/publish_report/
+      Environment:
+        Variables:
+          REPORTS_BUCKET: !Ref ReportsBucket
+      Policies:
+        - S3WritePolicy: { BucketName: !Ref ReportsBucket }
+
+  # ---------------------------------------------------------------- Step Functions
+  RegistrationWorkflowLogGroup:
+    Type: AWS::Logs::LogGroup
+    Properties:
+      LogGroupName: !Sub /aws/vendedlogs/states/${AWS::StackName}-registration-workflow
+      RetentionInDays: 14
+
+  ReportingWorkflowLogGroup:
+    Type: AWS::Logs::LogGroup
+    Properties:
+      LogGroupName: !Sub /aws/vendedlogs/states/${AWS::StackName}-reporting-workflow
+      RetentionInDays: 14
+
+  RegistrationStateMachine:
+    Type: AWS::Serverless::StateMachine
+    Properties:
+      Name: !Sub ${AWS::StackName}-registration-workflow
+      Type: STANDARD
+      DefinitionUri: statemachines/registration-workflow.asl.json
+      DefinitionSubstitutions:
+        LoadRequestFunctionArn: !GetAtt LoadRequestFunction.Arn
+        ClaimRegistrationFunctionArn: !GetAtt ClaimRegistrationFunction.Arn
+        CheckStudentEligibilityFunctionArn: !GetAtt CheckStudentEligibilityFunction.Arn
+        CheckTuitionFunctionArn: !GetAtt CheckTuitionFunction.Arn
+        LoadStudentContextFunctionArn: !GetAtt LoadStudentContextFunction.Arn
+        EvaluateCourseFunctionArn: !GetAtt EvaluateCourseFunction.Arn
+        PlanEnrollmentFunctionArn: !GetAtt PlanEnrollmentFunction.Arn
+        EnrollCourseFunctionArn: !GetAtt EnrollCourseFunction.Arn
+        FinalizeRegistrationFunctionArn: !GetAtt FinalizeRegistrationFunction.Arn
+        SendNotificationFunctionArn: !GetAtt SendNotificationFunction.Arn
+        HandleFailureFunctionArn: !GetAtt HandleFailureFunction.Arn
+        RegistrationsTableName: !Ref RegistrationsTable
+      Tracing:
+        Enabled: true
+      Logging:
+        Level: ALL
+        IncludeExecutionData: true
+        Destinations:
+          - CloudWatchLogsLogGroup:
+              LogGroupArn: !GetAtt RegistrationWorkflowLogGroup.Arn
+      Policies:
+        - LambdaInvokePolicy: { FunctionName: !Ref LoadRequestFunction }
+        - LambdaInvokePolicy: { FunctionName: !Ref ClaimRegistrationFunction }
+        - LambdaInvokePolicy: { FunctionName: !Ref CheckStudentEligibilityFunction }
+        - LambdaInvokePolicy: { FunctionName: !Ref CheckTuitionFunction }
+        - LambdaInvokePolicy: { FunctionName: !Ref LoadStudentContextFunction }
+        - LambdaInvokePolicy: { FunctionName: !Ref EvaluateCourseFunction }
+        - LambdaInvokePolicy: { FunctionName: !Ref PlanEnrollmentFunction }
+        - LambdaInvokePolicy: { FunctionName: !Ref EnrollCourseFunction }
+        - LambdaInvokePolicy: { FunctionName: !Ref FinalizeRegistrationFunction }
+        - LambdaInvokePolicy: { FunctionName: !Ref SendNotificationFunction }
+        - LambdaInvokePolicy: { FunctionName: !Ref HandleFailureFunction }
+        - DynamoDBCrudPolicy: { TableName: !Ref RegistrationsTable }
+        - Statement:
+            - Effect: Allow
+              Action:
+                - logs:CreateLogDelivery
+                - logs:GetLogDelivery
+                - logs:UpdateLogDelivery
+                - logs:DeleteLogDelivery
+                - logs:ListLogDeliveries
+                - logs:PutResourcePolicy
+                - logs:DescribeResourcePolicies
+                - logs:DescribeLogGroups
+                - xray:PutTraceSegments
+                - xray:PutTelemetryRecords
+                - xray:GetSamplingRules
+                - xray:GetSamplingTargets
+              Resource: "*"
+      Events:
+        RegistrationFileUploaded:
+          Type: EventBridgeRule
+          Properties:
+            RuleName: !Sub ${AWS::StackName}-registration-file-uploaded
+            # Same pattern as infrastructure/eventbridge-rule.json
+            Pattern:
+              source: ["aws.s3"]
+              detail-type: ["Object Created"]
+              detail:
+                bucket:
+                  name: [!Ref RegistrationBucket]
+                object:
+                  key: [{ "wildcard": "incoming/*.json" }]
+                  size: [{ "numeric": [">", 0] }]
+            RetryPolicy:
+              MaximumRetryAttempts: 3
+              MaximumEventAgeInSeconds: 3600
+            DeadLetterConfig:
+              Type: SQS                      # SAM creates this SQS queue for events that could not start the workflow
+              QueueLogicalId: RegistrationEventsDLQ
+
+  ReportingStateMachine:
+    Type: AWS::Serverless::StateMachine
+    Properties:
+      Name: !Sub ${AWS::StackName}-reporting-workflow
+      Type: STANDARD
+      DefinitionUri: statemachines/reporting-workflow.asl.json
+      DefinitionSubstitutions:
+        ReportRegistrationStatsFunctionArn: !GetAtt ReportRegistrationStatsFunction.Arn
+        ReportSectionOccupancyFunctionArn: !GetAtt ReportSectionOccupancyFunction.Arn
+        PublishReportFunctionArn: !GetAtt PublishReportFunction.Arn
+      Tracing:
+        Enabled: true
+      Logging:
+        Level: ALL
+        IncludeExecutionData: true
+        Destinations:
+          - CloudWatchLogsLogGroup:
+              LogGroupArn: !GetAtt ReportingWorkflowLogGroup.Arn
+      Policies:
+        - LambdaInvokePolicy: { FunctionName: !Ref ReportRegistrationStatsFunction }
+        - LambdaInvokePolicy: { FunctionName: !Ref ReportSectionOccupancyFunction }
+        - LambdaInvokePolicy: { FunctionName: !Ref PublishReportFunction }
+        - Statement:
+            - Effect: Allow
+              Action:
+                - logs:CreateLogDelivery
+                - logs:GetLogDelivery
+                - logs:UpdateLogDelivery
+                - logs:DeleteLogDelivery
+                - logs:ListLogDeliveries
+                - logs:PutResourcePolicy
+                - logs:DescribeResourcePolicies
+                - logs:DescribeLogGroups
+                - xray:PutTraceSegments
+                - xray:PutTelemetryRecords
+                - xray:GetSamplingRules
+                - xray:GetSamplingTargets
+              Resource: "*"
+      Events:
+        ReportSchedule:
+          Type: ScheduleV2          # Amazon EventBridge Scheduler
+          Properties:
+            Name: !Sub ${AWS::StackName}-registration-report
+            Description: Generate the course registration summary report
+            ScheduleExpression: !Ref ReportScheduleExpression
+            State: !Ref ReportScheduleState
+            FlexibleTimeWindow:
+              Mode: "OFF"
+            # Same input as infrastructure/eventbridge-scheduler.json
+            Input: !Sub '{"semester": "${ActiveSemester}", "windowMinutes": ${ReportWindowMinutes}, "scheduledTime": "<aws.scheduler.scheduled-time>"}'
+            RetryPolicy:
+              MaximumRetryAttempts: 2
+              MaximumEventAgeInSeconds: 300
+
+  # ---------------------------------------------------------------- Monitoring
+  RegistrationFailuresAlarm:
+    Type: AWS::CloudWatch::Alarm
+    Properties:
+      AlarmDescription: A course registration workflow execution failed
+      Namespace: AWS/States
+      MetricName: ExecutionsFailed
+      Dimensions:
+        - Name: StateMachineArn
+          Value: !Ref RegistrationStateMachine
+      Statistic: Sum
+      Period: 300
+      EvaluationPeriods: 1
+      Threshold: 1
+      ComparisonOperator: GreaterThanOrEqualToThreshold
+      TreatMissingData: notBreaching
+
+Outputs:
+  RegistrationBucketName:
+    Description: Upload registration JSON files to s3://<this>/incoming/
+    Value: !Ref RegistrationBucket
+  ReportsBucketName:
+    Description: Generated reports are stored here under reports/<semester>/
+    Value: !Ref ReportsBucket
+  RegistrationStateMachineArn:
+    Value: !Ref RegistrationStateMachine
+  ReportingStateMachineArn:
+    Value: !Ref ReportingStateMachine
+  StudentsTableName: { Value: !Ref StudentsTable }
+  CoursesTableName: { Value: !Ref CoursesTable }
+  CourseSectionsTableName: { Value: !Ref CourseSectionsTable }
+  AcademicHistoryTableName: { Value: !Ref AcademicHistoryTable }
+  EnrollmentsTableName: { Value: !Ref EnrollmentsTable }
+  StudentTermsTableName: { Value: !Ref StudentTermsTable }
+  RegistrationsTableName: { Value: !Ref RegistrationsTable }
+  RegistrationItemsTableName: { Value: !Ref RegistrationItemsTable }

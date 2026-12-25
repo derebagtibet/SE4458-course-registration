@@ -1,0 +1,20 @@
+{
+  "_comment": "Expected outcome per test file. Used by scripts/run_tests.py (on AWS) and tests/unit/test_workflow_simulation.py (offline). Upload order matters for T11 (a, b, c).",
+  "T01_valid_registration.json":              {"test": "T1",  "registrationId": "REG-T01",  "status": "APPROVED",           "items": {"SE4458": "ENROLLED", "SE4402": "ENROLLED", "SE4478": "ENROLLED"}},
+  "T02a_inactive_student.json":               {"test": "T2",  "registrationId": "REG-T02A", "status": "REJECTED",           "reasons": ["STUDENT_NOT_ELIGIBLE"]},
+  "T02b_unknown_student.json":                {"test": "T2",  "registrationId": "REG-T02B", "status": "REJECTED",           "reasons": ["STUDENT_NOT_FOUND"]},
+  "T02c_invalid_request.json":                {"test": "T2",  "registrationId": "REG-T02C", "status": "REJECTED",           "reasons": ["INVALID_REQUEST"]},
+  "T03_outstanding_tuition.json":             {"test": "T3",  "registrationId": "REG-T03",  "status": "REJECTED",           "reasons": ["OUTSTANDING_TUITION"]},
+  "T04_prerequisite_not_satisfied.json":      {"test": "T4",  "registrationId": "REG-T04",  "status": "PARTIALLY_APPROVED", "items": {"SE2232": "ENROLLED", "SE3355": "PREREQUISITE_NOT_SATISFIED"}},
+  "T05_section_full.json":                    {"test": "T5",  "registrationId": "REG-T05",  "status": "PARTIALLY_APPROVED", "items": {"SE4471": "SECTION_FULL", "SE1101": "ENROLLED"}},
+  "T06_multiple_courses.json":                {"test": "T6",  "registrationId": "REG-T06",  "status": "PARTIALLY_APPROVED", "items": {"SE3355": "ENROLLED", "SE2232": "ALREADY_COMPLETED", "SE4458": "PREREQUISITE_NOT_SATISFIED", "SE9999": "COURSE_NOT_FOUND", "SE4402": "SECTION_NOT_FOUND", "MATH2201": "ENROLLED"}},
+  "T07_timetable_conflict.json":              {"test": "T7",  "registrationId": "REG-T07",  "status": "PARTIALLY_APPROVED", "items": {"SE4458": "TIMETABLE_CONFLICT", "SE4478": "ENROLLED", "MATH2201": "TIMETABLE_CONFLICT", "SE4402": "ENROLLED"}},
+  "T08_credit_limit_exceeded.json":           {"test": "T8",  "registrationId": "REG-T08",  "status": "PARTIALLY_APPROVED", "items": {"SE3355": "ENROLLED", "SE3354": "ENROLLED", "MATH2201": "ENROLLED", "SE4402": "CREDIT_LIMIT_EXCEEDED"}},
+  "T09_temporary_failure_retry.json":         {"test": "T9",  "registrationId": "REG-T09",  "status": "APPROVED",           "items": {"SE1101": "ENROLLED"}, "execution": "SUCCEEDED after 2 retries of CheckTuition"},
+  "T10_permanent_failure.json":               {"test": "T10", "registrationId": "REG-T10",  "status": "FAILED",             "execution": "FAILED (PermanentServiceError at EVALUATE_COURSE, no retry, handled by HandleFailure)"},
+  "T10b_notification_failure.json":           {"test": "T10", "registrationId": "REG-T10B", "status": "APPROVED",           "items": {"SE1101": "ENROLLED"}, "notificationStatus": "FAILED", "execution": "SUCCEEDED (RegistrationCompletedNotificationFailed)"},
+  "T11a_first_request.json":                  {"test": "T11", "registrationId": "REG-T11",  "status": "APPROVED",           "items": {"SE1101": "ENROLLED", "MATH2201": "ENROLLED"}},
+  "T11b_same_request_again.json":             {"test": "T11", "registrationId": "REG-T11",  "status": "APPROVED",           "duplicateCount": 1, "execution": "SUCCEEDED (DuplicateRequestIgnored), capacity unchanged"},
+  "T11c_new_request_same_course.json":        {"test": "T11", "registrationId": "REG-T11-B","status": "REJECTED",           "items": {"SE1101": "ALREADY_ENROLLED"}},
+  "T12_successful_registration_capacity.json":{"test": "T12", "registrationId": "REG-T12",  "status": "APPROVED",           "items": {"SE3355": "ENROLLED"}, "sectionAfter": {"SE3355-02": "35/35 (full)"}}
+}

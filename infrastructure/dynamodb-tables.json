@@ -1,0 +1,23 @@
+{
+  "_comment": "DynamoDB data model (all tables use on-demand capacity). The authoritative definition is template.yaml; README section 5 explains keys, access patterns and the stored counters.",
+  "tables": [
+    { "logicalName": "StudentsTable", "partitionKey": "studentId (S)", "sortKey": null,
+      "attributes": ["name", "email", "department", "eligibilityStatus (ACTIVE|INACTIVE|SUSPENDED|GRADUATED)", "tuitionStatus (PAID|OUTSTANDING|SCHOLARSHIP)", "outstandingBalance (N)", "maxCredits (N)"] },
+    { "logicalName": "CoursesTable", "partitionKey": "courseId (S)", "sortKey": null,
+      "attributes": ["courseName", "credits (N)", "prerequisites (L of courseId) - the Course Prerequisites entity"] },
+    { "logicalName": "CourseSectionsTable", "partitionKey": "courseId (S)", "sortKey": "sectionKey (S) = <semester>#<sectionId>",
+      "attributes": ["sectionId", "semester", "courseName", "instructor", "maxCapacity (N)", "enrolledCount (N, updated atomically)", "schedule (L of {day, start, end, room})"] },
+    { "logicalName": "AcademicHistoryTable", "partitionKey": "studentId (S)", "sortKey": "courseId (S)",
+      "attributes": ["completionStatus (PASSED|FAILED|IN_PROGRESS|WITHDRAWN)", "grade", "semester"] },
+    { "logicalName": "EnrollmentsTable", "partitionKey": "studentTerm (S) = <studentId>#<semester>", "sortKey": "courseId (S)",
+      "attributes": ["sectionId", "studentId", "semester", "registrationId", "credits (N)", "schedule", "enrolledAt"],
+      "note": "Key design allows at most one section of a course per student per semester; the conditional Put prevents duplicate enrolments." },
+    { "logicalName": "StudentTermsTable", "partitionKey": "studentId (S)", "sortKey": "semester (S)",
+      "attributes": ["registeredCredits (N, updated atomically)", "enrolledCourseCount (N)", "updatedAt"] },
+    { "logicalName": "RegistrationsTable", "partitionKey": "registrationId (S)", "sortKey": null,
+      "gsi": [{ "name": "SemesterIndex", "partitionKey": "semester", "sortKey": "receivedAt" }],
+      "attributes": ["studentId", "semester", "status (PROCESSING|APPROVED|PARTIALLY_APPROVED|REJECTED|FAILED)", "receivedAt", "processedAt", "requestedCourses", "approvedCourseCount", "rejectedCourseCount", "approvedCredits", "rejectionReasons", "notificationStatus (PENDING|SENT|FAILED)", "notificationMessage", "duplicateCount", "failure", "sourceKey", "executionArn"] },
+    { "logicalName": "RegistrationItemsTable", "partitionKey": "registrationId (S)", "sortKey": "itemKey (S) = <courseId>#<sectionId>",
+      "attributes": ["courseId", "sectionId", "studentId", "semester", "registrationStatus (ENROLLED|REJECTED)", "rejectionReason", "detail", "credits", "processedAt"] }
+  ]
+}

@@ -1,0 +1,34 @@
+{
+  "_comment": "Reference copy of the EventBridge rule deployed by template.yaml (RegistrationStateMachine > Events > RegistrationFileUploaded). <RegistrationBucket> and the ARNs are filled in at deploy time.",
+  "Name": "<stack-name>-registration-file-uploaded",
+  "EventBusName": "default",
+  "State": "ENABLED",
+  "Description": "Start the course registration workflow when a registration JSON file is uploaded to incoming/",
+  "EventPattern": {
+    "source": ["aws.s3"],
+    "detail-type": ["Object Created"],
+    "detail": {
+      "bucket": { "name": ["<RegistrationBucket>"] },
+      "object": {
+        "key": [{ "wildcard": "incoming/*.json" }],
+        "size": [{ "numeric": [">", 0] }]
+      }
+    }
+  },
+  "Targets": [
+    {
+      "Id": "RegistrationStateMachine",
+      "Arn": "arn:aws:states:<region>:<account-id>:stateMachine:<stack-name>-registration-workflow",
+      "RoleArn": "<role created by SAM with states:StartExecution on the state machine>",
+      "RetryPolicy": { "MaximumRetryAttempts": 3, "MaximumEventAgeInSeconds": 3600 },
+      "DeadLetterConfig": { "Arn": "<RegistrationEventsDLQ queue ARN>" }
+    }
+  ],
+  "_whyThisFilter": [
+    "Only the registration bucket: reports are written to a different bucket, so storing a report can never trigger a registration.",
+    "Only 'Object Created' events: deletes, restores and tag changes are ignored.",
+    "Only keys under incoming/ ending in .json: other files (e.g. notes, processed copies) do not start executions.",
+    "Only objects larger than 0 bytes: the empty 'folder' placeholder created by the S3 console is ignored.",
+    "The workflow never writes to the registration bucket, so there is no recursive execution path."
+  ]
+}

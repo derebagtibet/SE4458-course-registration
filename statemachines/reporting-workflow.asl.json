@@ -1,0 +1,129 @@
+{
+  "Comment": "Scheduled reporting workflow. Started every 5 minutes by Amazon EventBridge Scheduler with input {semester, windowMinutes, scheduledTime}. Reads DynamoDB and stores a summary report in the reports S3 bucket.",
+  "StartAt": "PrepareReportInput",
+  "States": {
+    "PrepareReportInput": {
+      "Type": "Pass",
+      "Comment": "Keep only the fields the report needs and record the execution start time.",
+      "Parameters": {
+        "semester.$": "$.semester",
+        "windowMinutes.$": "$.windowMinutes",
+        "scheduledTime.$": "$.scheduledTime",
+        "executionStartedAt.$": "$$.Execution.StartTime"
+      },
+      "Next": "CollectReportData"
+    },
+
+    "CollectReportData": {
+      "Type": "Parallel",
+      "Comment": "Registration statistics and section occupancy are read from different tables and do not depend on each other.",
+      "Branches": [
+        {
+          "StartAt": "ReportRegistrationStats",
+          "States": {
+            "ReportRegistrationStats": {
+              "Type": "Task",
+              "Resource": "arn:aws:states:::lambda:invoke",
+              "Parameters": {
+                "FunctionName": "${ReportRegistrationStatsFunctionArn}",
+                "Payload": {
+                  "semester.$": "$.semester",
+                  "windowMinutes.$": "$.windowMinutes",
+                  "scheduledTime.$": "$.scheduledTime"
+                }
+              },
+              "OutputPath": "$.Payload",
+              "Retry": [
+                {
+                  "ErrorEquals": ["TransientServiceError", "Lambda.ServiceException", "Lambda.AWSLambdaException", "Lambda.SdkClientException", "Lambda.TooManyRequestsException"],
+                  "IntervalSeconds": 2,
+                  "MaxAttempts": 3,
+                  "BackoffRate": 2,
+                  "JitterStrategy": "FULL"
+                }
+              ],
+              "End": true
+            }
+          }
+        },
+        {
+          "StartAt": "ReportSectionOccupancy",
+          "States": {
+            "ReportSectionOccupancy": {
+              "Type": "Task",
+              "Resource": "arn:aws:states:::lambda:invoke",
+              "Parameters": {
+                "FunctionName": "${ReportSectionOccupancyFunctionArn}",
+                "Payload": { "semester.$": "$.semester" }
+              },
+              "OutputPath": "$.Payload",
+              "Retry": [
+                {
+                  "ErrorEquals": ["TransientServiceError", "Lambda.ServiceException", "Lambda.AWSLambdaException", "Lambda.SdkClientException", "Lambda.TooManyRequestsException"],
+                  "IntervalSeconds": 2,
+                  "MaxAttempts": 3,
+                  "BackoffRate": 2,
+                  "JitterStrategy": "FULL"
+                }
+              ],
+              "End": true
+            }
+          }
+        }
+      ],
+      "ResultSelector": {
+        "registrationStats.$": "$[0]",
+        "sectionOccupancy.$": "$[1]"
+      },
+      "ResultPath": "$.data",
+      "Catch": [
+        { "ErrorEquals": ["States.ALL"], "ResultPath": "$.error", "Next": "ReportFailed" }
+      ],
+      "Next": "PublishReport"
+    },
+
+    "PublishReport": {
+      "Type": "Task",
+      "Resource": "arn:aws:states:::lambda:invoke",
+      "Parameters": {
+        "FunctionName": "${PublishReportFunctionArn}",
+        "Payload": {
+          "semester.$": "$.semester",
+          "scheduledTime.$": "$.scheduledTime",
+          "registrationStats.$": "$.data.registrationStats",
+          "sectionOccupancy.$": "$.data.sectionOccupancy"
+        }
+      },
+      "ResultSelector": {
+        "bucket.$": "$.Payload.bucket",
+        "key.$": "$.Payload.key",
+        "generatedAt.$": "$.Payload.generatedAt",
+        "totalProcessedRequests.$": "$.Payload.totalProcessedRequests"
+      },
+      "ResultPath": "$.report",
+      "Retry": [
+        {
+          "ErrorEquals": ["TransientServiceError", "Lambda.ServiceException", "Lambda.AWSLambdaException", "Lambda.SdkClientException", "Lambda.TooManyRequestsException"],
+          "IntervalSeconds": 2,
+          "MaxAttempts": 3,
+          "BackoffRate": 2,
+          "JitterStrategy": "FULL"
+        }
+      ],
+      "Catch": [
+        { "ErrorEquals": ["States.ALL"], "ResultPath": "$.error", "Next": "ReportFailed" }
+      ],
+      "Next": "ReportGenerated"
+    },
+
+    "ReportGenerated": {
+      "Type": "Succeed"
+    },
+
+    "ReportFailed": {
+      "Type": "Fail",
+      "ErrorPath": "$.error.Error",
+      "CausePath": "$.error.Cause"
+    }
+  }
+}

@@ -1,0 +1,78 @@
+[
+  {
+    "courseId": "SE1101",
+    "courseName": "Introduction to Programming",
+    "credits": 4,
+    "prerequisites": []
+  },
+  {
+    "courseId": "MATH2201",
+    "courseName": "Discrete Mathematics",
+    "credits": 3,
+    "prerequisites": []
+  },
+  {
+    "courseId": "SE2226",
+    "courseName": "Data Structures",
+    "credits": 3,
+    "prerequisites": [
+      "SE1101"
+    ]
+  },
+  {
+    "courseId": "SE2232",
+    "courseName": "Software System Analysis",
+    "credits": 3,
+    "prerequisites": [
+      "SE1101"
+    ]
+  },
+  {
+    "courseId": "SE3354",
+    "courseName": "Software Verification and Validation",
+    "credits": 3,
+    "prerequisites": [
+      "SE2232"
+    ]
+  },
+  {
+    "courseId": "SE3355",
+    "courseName": "Web Development",
+    "credits": 3,
+    "prerequisites": [
+      "SE2226"
+    ]
+  },
+  {
+    "courseId": "SE4402",
+    "courseName": "Software Project Management",
+    "credits": 3,
+    "prerequisites": [
+      "SE2232"
+    ]
+  },
+  {
+    "courseId": "SE4458",
+    "courseName": "Software for Large Scale Systems",
+    "credits": 3,
+    "prerequisites": [
+      "SE3355"
+    ]
+  },
+  {
+    "courseId": "SE4471",
+    "courseName": "Machine Learning",
+    "credits": 3,
+    "prerequisites": [
+      "MATH2201"
+    ]
+  },
+  {
+    "courseId": "SE4478",
+    "courseName": "Cloud Computing",
+    "credits": 3,
+    "prerequisites": [
+      "SE3355"
+    ]
+  }
+]

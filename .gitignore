@@ -1,0 +1,12 @@
+.aws-sam/
+samconfig.toml
+__pycache__/
+*.pyc
+.pytest_cache/
+.venv/
+.env
+*.pem
+
+# personal notes (not part of the submission)
+YAPILACAKLAR.md
+docs/demo-video-script.md

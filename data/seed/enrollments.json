@@ -1,0 +1,56 @@
+[
+  {
+    "studentTerm": "STU-107#2026-FALL",
+    "courseId": "SE3354",
+    "sectionId": "01",
+    "studentId": "STU-107",
+    "semester": "2026-FALL",
+    "registrationId": "REG-SEED",
+    "credits": 3,
+    "schedule": [
+      {
+        "day": "FRI",
+        "start": "09:00",
+        "end": "11:50",
+        "room": "B305"
+      }
+    ],
+    "enrolledAt": "2026-09-01T08:00:00Z"
+  },
+  {
+    "studentTerm": "STU-201#2026-FALL",
+    "courseId": "SE4471",
+    "sectionId": "01",
+    "studentId": "STU-201",
+    "semester": "2026-FALL",
+    "registrationId": "REG-SEED",
+    "credits": 3,
+    "schedule": [
+      {
+        "day": "THU",
+        "start": "13:00",
+        "end": "15:50",
+        "room": "LAB4"
+      }
+    ],
+    "enrolledAt": "2026-09-01T08:00:00Z"
+  },
+  {
+    "studentTerm": "STU-202#2026-FALL",
+    "courseId": "SE4471",
+    "sectionId": "01",
+    "studentId": "STU-202",
+    "semester": "2026-FALL",
+    "registrationId": "REG-SEED",
+    "credits": 3,
+    "schedule": [
+      {
+        "day": "THU",
+        "start": "13:00",
+        "end": "15:50",
+        "room": "LAB4"
+      }
+    ],
+    "enrolledAt": "2026-09-01T08:00:00Z"
+  }
+]

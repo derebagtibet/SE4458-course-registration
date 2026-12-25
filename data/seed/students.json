@@ -1,0 +1,167 @@
+[
+  {
+    "studentId": "STU-101",
+    "name": "Deniz Aksoy",
+    "email": "stu-101@student.example.edu",
+    "department": "Software Engineering",
+    "eligibilityStatus": "ACTIVE",
+    "tuitionStatus": "PAID",
+    "outstandingBalance": 0,
+    "maxCredits": 21,
+    "testNote": "T1 - valid registration, everything approved"
+  },
+  {
+    "studentId": "STU-102",
+    "name": "Mert Kaya",
+    "email": "stu-102@student.example.edu",
+    "department": "Software Engineering",
+    "eligibilityStatus": "INACTIVE",
+    "tuitionStatus": "PAID",
+    "outstandingBalance": 0,
+    "maxCredits": 21,
+    "testNote": "T2 - inactive student"
+  },
+  {
+    "studentId": "STU-103",
+    "name": "Elif Demir",
+    "email": "stu-103@student.example.edu",
+    "department": "Software Engineering",
+    "eligibilityStatus": "ACTIVE",
+    "tuitionStatus": "OUTSTANDING",
+    "outstandingBalance": 12500.0,
+    "maxCredits": 21,
+    "testNote": "T3 - outstanding tuition"
+  },
+  {
+    "studentId": "STU-104",
+    "name": "Can Yildiz",
+    "email": "stu-104@student.example.edu",
+    "department": "Software Engineering",
+    "eligibilityStatus": "ACTIVE",
+    "tuitionStatus": "PAID",
+    "outstandingBalance": 0,
+    "maxCredits": 21,
+    "testNote": "T4 - missing prerequisite (SE2226 failed)"
+  },
+  {
+    "studentId": "STU-105",
+    "name": "Zeynep Arslan",
+    "email": "stu-105@student.example.edu",
+    "department": "Software Engineering",
+    "eligibilityStatus": "ACTIVE",
+    "tuitionStatus": "PAID",
+    "outstandingBalance": 0,
+    "maxCredits": 21,
+    "testNote": "T5 - requests a full section"
+  },
+  {
+    "studentId": "STU-106",
+    "name": "Burak Celik",
+    "email": "stu-106@student.example.edu",
+    "department": "Software Engineering",
+    "eligibilityStatus": "ACTIVE",
+    "tuitionStatus": "PAID",
+    "outstandingBalance": 0,
+    "maxCredits": 21,
+    "testNote": "T6 - many courses with different outcomes"
+  },
+  {
+    "studentId": "STU-107",
+    "name": "Selin Koc",
+    "email": "stu-107@student.example.edu",
+    "department": "Software Engineering",
+    "eligibilityStatus": "ACTIVE",
+    "tuitionStatus": "PAID",
+    "outstandingBalance": 0,
+    "maxCredits": 21,
+    "testNote": "T7 - timetable conflicts"
+  },
+  {
+    "studentId": "STU-108",
+    "name": "Emre Sahin",
+    "email": "stu-108@student.example.edu",
+    "department": "Software Engineering",
+    "eligibilityStatus": "ACTIVE",
+    "tuitionStatus": "PAID",
+    "outstandingBalance": 0,
+    "maxCredits": 9,
+    "testNote": "T8 - credit limit 9"
+  },
+  {
+    "studentId": "STU-109",
+    "name": "Ece Ozturk",
+    "email": "stu-109@student.example.edu",
+    "department": "Software Engineering",
+    "eligibilityStatus": "ACTIVE",
+    "tuitionStatus": "PAID",
+    "outstandingBalance": 0,
+    "maxCredits": 21,
+    "testNote": "T9 - temporary failure, recovered by retry"
+  },
+  {
+    "studentId": "STU-110",
+    "name": "Kerem Aydin",
+    "email": "stu-110@student.example.edu",
+    "department": "Software Engineering",
+    "eligibilityStatus": "ACTIVE",
+    "tuitionStatus": "PAID",
+    "outstandingBalance": 0,
+    "maxCredits": 21,
+    "testNote": "T10 - permanent failure"
+  },
+  {
+    "studentId": "STU-111",
+    "name": "Irem Polat",
+    "email": "stu-111@student.example.edu",
+    "department": "Software Engineering",
+    "eligibilityStatus": "ACTIVE",
+    "tuitionStatus": "PAID",
+    "outstandingBalance": 0,
+    "maxCredits": 21,
+    "testNote": "T11 - duplicate requests"
+  },
+  {
+    "studentId": "STU-112",
+    "name": "Ozan Erdem",
+    "email": "stu-112@student.example.edu",
+    "department": "Software Engineering",
+    "eligibilityStatus": "ACTIVE",
+    "tuitionStatus": "PAID",
+    "outstandingBalance": 0,
+    "maxCredits": 21,
+    "testNote": "T12 - takes the last seat of SE3355-02"
+  },
+  {
+    "studentId": "STU-113",
+    "name": "Asli Gunes",
+    "email": "stu-113@student.example.edu",
+    "department": "Software Engineering",
+    "eligibilityStatus": "ACTIVE",
+    "tuitionStatus": "PAID",
+    "outstandingBalance": 0,
+    "maxCredits": 21,
+    "testNote": "T10b - notification failure"
+  },
+  {
+    "studentId": "STU-201",
+    "name": "Kaan Tekin",
+    "email": "stu-201@student.example.edu",
+    "department": "Software Engineering",
+    "eligibilityStatus": "ACTIVE",
+    "tuitionStatus": "PAID",
+    "outstandingBalance": 0,
+    "maxCredits": 21,
+    "testNote": "Filler - already enrolled in SE4471-01"
+  },
+  {
+    "studentId": "STU-202",
+    "name": "Derya Uslu",
+    "email": "stu-202@student.example.edu",
+    "department": "Software Engineering",
+    "eligibilityStatus": "ACTIVE",
+    "tuitionStatus": "PAID",
+    "outstandingBalance": 0,
+    "maxCredits": 21,
+    "testNote": "Filler - already enrolled in SE4471-01"
+  }
+]

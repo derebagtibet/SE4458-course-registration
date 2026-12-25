@@ -1,0 +1,475 @@
+{
+  "Comment": "Course registration workflow. Started by EventBridge when a registration JSON file is uploaded to s3://<RegistrationBucket>/incoming/. The dollar-brace placeholders are replaced with Lambda ARNs and table names by AWS SAM (DefinitionSubstitutions).",
+  "StartAt": "LoadRequest",
+  "States": {
+    "LoadRequest": {
+      "Type": "Task",
+      "Comment": "Read the uploaded file from S3 and validate its structure.",
+      "Resource": "arn:aws:states:::lambda:invoke",
+      "Parameters": {
+        "FunctionName": "${LoadRequestFunctionArn}",
+        "Payload": {
+          "bucket.$": "$.detail.bucket.name",
+          "key.$": "$.detail.object.key",
+          "retryCount.$": "$$.State.RetryCount"
+        }
+      },
+      "ResultSelector": {
+        "request.$": "$.Payload.request",
+        "validation.$": "$.Payload.validation",
+        "source.$": "$.Payload.source"
+      },
+      "ResultPath": "$",
+      "Retry": [
+        {
+          "ErrorEquals": ["TransientServiceError", "Lambda.ServiceException", "Lambda.AWSLambdaException", "Lambda.SdkClientException", "Lambda.TooManyRequestsException"],
+          "IntervalSeconds": 2,
+          "MaxAttempts": 3,
+          "BackoffRate": 2,
+          "JitterStrategy": "FULL"
+        }
+      ],
+      "Catch": [
+        { "ErrorEquals": ["States.ALL"], "ResultPath": "$.error", "Next": "HandleFailure" }
+      ],
+      "Next": "ClaimRegistration"
+    },
+
+    "ClaimRegistration": {
+      "Type": "Task",
+      "Comment": "Idempotency: conditional write of the Registrations item. A second execution with the same registrationId is a duplicate.",
+      "Resource": "arn:aws:states:::lambda:invoke",
+      "Parameters": {
+        "FunctionName": "${ClaimRegistrationFunctionArn}",
+        "Payload": {
+          "request.$": "$.request",
+          "source.$": "$.source",
+          "executionArn.$": "$$.Execution.Id"
+        }
+      },
+      "ResultSelector": { "duplicate.$": "$.Payload.duplicate", "receivedAt.$": "$.Payload.receivedAt" },
+      "ResultPath": "$.claim",
+      "Retry": [
+        {
+          "ErrorEquals": ["TransientServiceError", "Lambda.ServiceException", "Lambda.AWSLambdaException", "Lambda.SdkClientException", "Lambda.TooManyRequestsException"],
+          "IntervalSeconds": 2,
+          "MaxAttempts": 3,
+          "BackoffRate": 2,
+          "JitterStrategy": "FULL"
+        }
+      ],
+      "Catch": [
+        { "ErrorEquals": ["States.ALL"], "ResultPath": "$.error", "Next": "HandleFailure" }
+      ],
+      "Next": "IsDuplicateRequest"
+    },
+
+    "IsDuplicateRequest": {
+      "Type": "Choice",
+      "Choices": [
+        { "Variable": "$.claim.duplicate", "BooleanEquals": true, "Next": "DuplicateRequestIgnored" }
+      ],
+      "Default": "IsRequestValid"
+    },
+
+    "DuplicateRequestIgnored": {
+      "Type": "Succeed",
+      "Comment": "Same registrationId was already processed (or is being processed). No enrolment or capacity change."
+    },
+
+    "IsRequestValid": {
+      "Type": "Choice",
+      "Choices": [
+        { "Variable": "$.validation.valid", "BooleanEquals": false, "Next": "FinalizeRegistration" }
+      ],
+      "Default": "StudentChecks"
+    },
+
+    "StudentChecks": {
+      "Type": "Parallel",
+      "Comment": "Independent student-level checks run at the same time. They only read data, so they have no ordering dependency.",
+      "Branches": [
+        {
+          "StartAt": "CheckStudentEligibility",
+          "States": {
+            "CheckStudentEligibility": {
+              "Type": "Task",
+              "Resource": "arn:aws:states:::lambda:invoke",
+              "Parameters": {
+                "FunctionName": "${CheckStudentEligibilityFunctionArn}",
+                "Payload": {
+                  "studentId.$": "$.request.studentId",
+                  "semester.$": "$.request.semester",
+                  "testOptions.$": "$.request.testOptions",
+                  "retryCount.$": "$$.State.RetryCount"
+                }
+              },
+              "OutputPath": "$.Payload",
+              "Retry": [
+                {
+                  "ErrorEquals": ["TransientServiceError", "Lambda.ServiceException", "Lambda.AWSLambdaException", "Lambda.SdkClientException", "Lambda.TooManyRequestsException"],
+                  "IntervalSeconds": 2,
+                  "MaxAttempts": 3,
+                  "BackoffRate": 2,
+                  "JitterStrategy": "FULL"
+                }
+              ],
+              "End": true
+            }
+          }
+        },
+        {
+          "StartAt": "CheckTuition",
+          "States": {
+            "CheckTuition": {
+              "Type": "Task",
+              "Resource": "arn:aws:states:::lambda:invoke",
+              "Parameters": {
+                "FunctionName": "${CheckTuitionFunctionArn}",
+                "Payload": {
+                  "studentId.$": "$.request.studentId",
+                  "testOptions.$": "$.request.testOptions",
+                  "retryCount.$": "$$.State.RetryCount"
+                }
+              },
+              "OutputPath": "$.Payload",
+              "Retry": [
+                {
+                  "ErrorEquals": ["TransientServiceError", "Lambda.ServiceException", "Lambda.AWSLambdaException", "Lambda.SdkClientException", "Lambda.TooManyRequestsException"],
+                  "IntervalSeconds": 2,
+                  "MaxAttempts": 3,
+                  "BackoffRate": 2,
+                  "JitterStrategy": "FULL"
+                }
+              ],
+              "End": true
+            }
+          }
+        },
+        {
+          "StartAt": "LoadStudentContext",
+          "States": {
+            "LoadStudentContext": {
+              "Type": "Task",
+              "Resource": "arn:aws:states:::lambda:invoke",
+              "Parameters": {
+                "FunctionName": "${LoadStudentContextFunctionArn}",
+                "Payload": {
+                  "studentId.$": "$.request.studentId",
+                  "semester.$": "$.request.semester",
+                  "testOptions.$": "$.request.testOptions",
+                  "retryCount.$": "$$.State.RetryCount"
+                }
+              },
+              "OutputPath": "$.Payload",
+              "Retry": [
+                {
+                  "ErrorEquals": ["TransientServiceError", "Lambda.ServiceException", "Lambda.AWSLambdaException", "Lambda.SdkClientException", "Lambda.TooManyRequestsException"],
+                  "IntervalSeconds": 2,
+                  "MaxAttempts": 3,
+                  "BackoffRate": 2,
+                  "JitterStrategy": "FULL"
+                }
+              ],
+              "End": true
+            }
+          }
+        }
+      ],
+      "ResultSelector": {
+        "eligibility.$": "$[0]",
+        "tuition.$": "$[1]",
+        "context.$": "$[2]"
+      },
+      "ResultPath": "$.studentChecks",
+      "Catch": [
+        { "ErrorEquals": ["States.ALL"], "ResultPath": "$.error", "Next": "HandleFailure" }
+      ],
+      "Next": "AreStudentChecksPassed"
+    },
+
+    "AreStudentChecksPassed": {
+      "Type": "Choice",
+      "Comment": "Student-level failures reject the whole request.",
+      "Choices": [
+        {
+          "And": [
+            { "Variable": "$.studentChecks.eligibility.passed", "BooleanEquals": true },
+            { "Variable": "$.studentChecks.tuition.passed", "BooleanEquals": true }
+          ],
+          "Next": "EvaluateCourses"
+        }
+      ],
+      "Default": "FinalizeRegistration"
+    },
+
+    "EvaluateCourses": {
+      "Type": "Map",
+      "Comment": "Evaluate every requested course independently (existence, section, completed, prerequisites, capacity).",
+      "ItemsPath": "$.request.courses",
+      "MaxConcurrency": 10,
+      "ItemSelector": {
+        "course.$": "$$.Map.Item.Value",
+        "index.$": "$$.Map.Item.Index",
+        "studentId.$": "$.request.studentId",
+        "semester.$": "$.request.semester",
+        "context.$": "$.studentChecks.context",
+        "testOptions.$": "$.request.testOptions"
+      },
+      "ItemProcessor": {
+        "ProcessorConfig": { "Mode": "INLINE" },
+        "StartAt": "EvaluateCourse",
+        "States": {
+          "EvaluateCourse": {
+            "Type": "Task",
+            "Resource": "arn:aws:states:::lambda:invoke",
+            "Parameters": {
+              "FunctionName": "${EvaluateCourseFunctionArn}",
+              "Payload": {
+                "course.$": "$.course",
+                "index.$": "$.index",
+                "studentId.$": "$.studentId",
+                "semester.$": "$.semester",
+                "context.$": "$.context",
+                "testOptions.$": "$.testOptions",
+                "retryCount.$": "$$.State.RetryCount"
+              }
+            },
+            "OutputPath": "$.Payload",
+            "Retry": [
+              {
+                "ErrorEquals": ["TransientServiceError", "Lambda.ServiceException", "Lambda.AWSLambdaException", "Lambda.SdkClientException", "Lambda.TooManyRequestsException"],
+                "IntervalSeconds": 2,
+                "MaxAttempts": 3,
+                "BackoffRate": 2,
+                "JitterStrategy": "FULL"
+              }
+            ],
+            "End": true
+          }
+        }
+      },
+      "ResultPath": "$.courseEvaluations",
+      "Catch": [
+        { "ErrorEquals": ["States.ALL"], "ResultPath": "$.error", "Next": "HandleFailure" }
+      ],
+      "Next": "PlanEnrollment"
+    },
+
+    "PlanEnrollment": {
+      "Type": "Task",
+      "Comment": "Cross-course rules: timetable conflicts (existing enrolments and inside the request) and maximum credit limit.",
+      "Resource": "arn:aws:states:::lambda:invoke",
+      "Parameters": {
+        "FunctionName": "${PlanEnrollmentFunctionArn}",
+        "Payload": {
+          "registrationId.$": "$.request.registrationId",
+          "studentId.$": "$.request.studentId",
+          "semester.$": "$.request.semester",
+          "evaluations.$": "$.courseEvaluations",
+          "context.$": "$.studentChecks.context",
+          "maxCredits.$": "$.studentChecks.eligibility.student.maxCredits",
+          "testOptions.$": "$.request.testOptions",
+          "retryCount.$": "$$.State.RetryCount"
+        }
+      },
+      "ResultSelector": {
+        "toEnroll.$": "$.Payload.toEnroll",
+        "rejected.$": "$.Payload.rejected",
+        "plannedCredits.$": "$.Payload.plannedCredits"
+      },
+      "ResultPath": "$.plan",
+      "Retry": [
+        {
+          "ErrorEquals": ["TransientServiceError", "Lambda.ServiceException", "Lambda.AWSLambdaException", "Lambda.SdkClientException", "Lambda.TooManyRequestsException"],
+          "IntervalSeconds": 2,
+          "MaxAttempts": 3,
+          "BackoffRate": 2,
+          "JitterStrategy": "FULL"
+        }
+      ],
+      "Catch": [
+        { "ErrorEquals": ["States.ALL"], "ResultPath": "$.error", "Next": "HandleFailure" }
+      ],
+      "Next": "HasCoursesToEnroll"
+    },
+
+    "HasCoursesToEnroll": {
+      "Type": "Choice",
+      "Choices": [
+        { "Variable": "$.plan.toEnroll[0]", "IsPresent": true, "Next": "EnrollCourses" }
+      ],
+      "Default": "FinalizeRegistration"
+    },
+
+    "EnrollCourses": {
+      "Type": "Map",
+      "Comment": "Commit each approved course with a DynamoDB transaction (enrolment + capacity + credits). MaxConcurrency 1: the courses of one student update the same StudentTerms item, so running them one after another avoids self-inflicted transaction conflicts.",
+      "ItemsPath": "$.plan.toEnroll",
+      "MaxConcurrency": 1,
+      "ItemSelector": {
+        "course.$": "$$.Map.Item.Value",
+        "testOptions.$": "$.request.testOptions"
+      },
+      "ItemProcessor": {
+        "ProcessorConfig": { "Mode": "INLINE" },
+        "StartAt": "EnrollCourse",
+        "States": {
+          "EnrollCourse": {
+            "Type": "Task",
+            "Resource": "arn:aws:states:::lambda:invoke",
+            "Parameters": {
+              "FunctionName": "${EnrollCourseFunctionArn}",
+              "Payload": {
+                "course.$": "$.course",
+                "testOptions.$": "$.testOptions",
+                "retryCount.$": "$$.State.RetryCount"
+              }
+            },
+            "OutputPath": "$.Payload",
+            "Retry": [
+              {
+                "ErrorEquals": ["TransientServiceError", "Lambda.ServiceException", "Lambda.AWSLambdaException", "Lambda.SdkClientException", "Lambda.TooManyRequestsException"],
+                "IntervalSeconds": 1,
+                "MaxAttempts": 4,
+                "BackoffRate": 2,
+                "JitterStrategy": "FULL"
+              }
+            ],
+            "End": true
+          }
+        }
+      },
+      "ResultPath": "$.enrollmentResults",
+      "Catch": [
+        { "ErrorEquals": ["States.ALL"], "ResultPath": "$.error", "Next": "HandleFailure" }
+      ],
+      "Next": "FinalizeRegistration"
+    },
+
+    "FinalizeRegistration": {
+      "Type": "Task",
+      "Comment": "Persist the final result (Registrations + RegistrationItems). Reached from every business decision path.",
+      "Resource": "arn:aws:states:::lambda:invoke",
+      "Parameters": {
+        "FunctionName": "${FinalizeRegistrationFunctionArn}",
+        "Payload": {
+          "state.$": "$",
+          "retryCount.$": "$$.State.RetryCount"
+        }
+      },
+      "ResultSelector": {
+        "registrationId.$": "$.Payload.registrationId",
+        "studentId.$": "$.Payload.studentId",
+        "semester.$": "$.Payload.semester",
+        "outcome.$": "$.Payload.outcome",
+        "approvedCredits.$": "$.Payload.approvedCredits",
+        "items.$": "$.Payload.items",
+        "reasons.$": "$.Payload.reasons",
+        "student.$": "$.Payload.student"
+      },
+      "ResultPath": "$.result",
+      "Retry": [
+        {
+          "ErrorEquals": ["TransientServiceError", "Lambda.ServiceException", "Lambda.AWSLambdaException", "Lambda.SdkClientException", "Lambda.TooManyRequestsException"],
+          "IntervalSeconds": 2,
+          "MaxAttempts": 3,
+          "BackoffRate": 2,
+          "JitterStrategy": "FULL"
+        }
+      ],
+      "Catch": [
+        { "ErrorEquals": ["States.ALL"], "ResultPath": "$.error", "Next": "HandleFailure" }
+      ],
+      "Next": "SendNotification"
+    },
+
+    "SendNotification": {
+      "Type": "Task",
+      "Comment": "Simulated notification. Failures never repeat the registration: they are caught and recorded.",
+      "Resource": "arn:aws:states:::lambda:invoke",
+      "Parameters": {
+        "FunctionName": "${SendNotificationFunctionArn}",
+        "Payload": {
+          "result.$": "$.result",
+          "student.$": "$.result.student",
+          "testOptions.$": "$.request.testOptions",
+          "retryCount.$": "$$.State.RetryCount"
+        }
+      },
+      "ResultSelector": { "notificationStatus.$": "$.Payload.notificationStatus" },
+      "ResultPath": "$.notification",
+      "Retry": [
+        {
+          "ErrorEquals": ["TransientServiceError", "Lambda.ServiceException", "Lambda.AWSLambdaException", "Lambda.SdkClientException", "Lambda.TooManyRequestsException"],
+          "IntervalSeconds": 2,
+          "MaxAttempts": 2,
+          "BackoffRate": 2,
+          "JitterStrategy": "FULL"
+        }
+      ],
+      "Catch": [
+        { "ErrorEquals": ["States.ALL"], "ResultPath": "$.notificationError", "Next": "RecordNotificationFailure" }
+      ],
+      "Next": "RegistrationCompleted"
+    },
+
+    "RecordNotificationFailure": {
+      "Type": "Task",
+      "Comment": "Direct DynamoDB service integration (no Lambda): mark the notification as FAILED so it can be re-sent later. The registration itself stays as it is.",
+      "Resource": "arn:aws:states:::dynamodb:updateItem",
+      "Parameters": {
+        "TableName": "${RegistrationsTableName}",
+        "Key": { "registrationId": { "S.$": "$.result.registrationId" } },
+        "UpdateExpression": "SET notificationStatus = :s, notificationError = :e",
+        "ExpressionAttributeValues": {
+          ":s": { "S": "FAILED" },
+          ":e": { "S.$": "$.notificationError.Cause" }
+        }
+      },
+      "ResultPath": null,
+      "Retry": [
+        { "ErrorEquals": ["States.ALL"], "IntervalSeconds": 2, "MaxAttempts": 3, "BackoffRate": 2 }
+      ],
+      "Next": "RegistrationCompletedNotificationFailed"
+    },
+
+    "RegistrationCompletedNotificationFailed": {
+      "Type": "Succeed",
+      "Comment": "Registration was persisted; only the notification failed."
+    },
+
+    "RegistrationCompleted": {
+      "Type": "Succeed"
+    },
+
+    "HandleFailure": {
+      "Type": "Task",
+      "Comment": "Permanent failure (or retries exhausted): mark the registration FAILED with the failing step and error.",
+      "Resource": "arn:aws:states:::lambda:invoke",
+      "Parameters": {
+        "FunctionName": "${HandleFailureFunctionArn}",
+        "Payload": { "state.$": "$" }
+      },
+      "ResultPath": "$.failureRecord",
+      "Retry": [
+        {
+          "ErrorEquals": ["States.ALL"],
+          "IntervalSeconds": 2,
+          "MaxAttempts": 3,
+          "BackoffRate": 2
+        }
+      ],
+      "Catch": [
+        { "ErrorEquals": ["States.ALL"], "ResultPath": "$.failureHandlerError", "Next": "RegistrationFailed" }
+      ],
+      "Next": "RegistrationFailed"
+    },
+
+    "RegistrationFailed": {
+      "Type": "Fail",
+      "ErrorPath": "$.error.Error",
+      "CausePath": "$.error.Cause"
+    }
+  }
+}

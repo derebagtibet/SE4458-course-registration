@@ -1,0 +1,23 @@
+[
+  {
+    "studentId": "STU-107",
+    "semester": "2026-FALL",
+    "registeredCredits": 3,
+    "enrolledCourseCount": 1,
+    "updatedAt": "2026-09-01T08:00:00Z"
+  },
+  {
+    "studentId": "STU-201",
+    "semester": "2026-FALL",
+    "registeredCredits": 3,
+    "enrolledCourseCount": 1,
+    "updatedAt": "2026-09-01T08:00:00Z"
+  },
+  {
+    "studentId": "STU-202",
+    "semester": "2026-FALL",
+    "registeredCredits": 3,
+    "enrolledCourseCount": 1,
+    "updatedAt": "2026-09-01T08:00:00Z"
+  }
+]

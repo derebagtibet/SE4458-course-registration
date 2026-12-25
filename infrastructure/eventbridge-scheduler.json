@@ -1,0 +1,21 @@
+{
+  "_comment": "Reference copy of the EventBridge Scheduler schedule deployed by template.yaml (ReportingStateMachine > Events > ReportSchedule).",
+  "Name": "<stack-name>-registration-report",
+  "GroupName": "default",
+  "Description": "Generate the course registration summary report",
+  "ScheduleExpression": "rate(5 minutes)",
+  "ScheduleExpressionTimezone": "UTC",
+  "FlexibleTimeWindow": { "Mode": "OFF" },
+  "State": "ENABLED",
+  "Target": {
+    "Arn": "arn:aws:states:<region>:<account-id>:stateMachine:<stack-name>-reporting-workflow",
+    "RoleArn": "<role created by SAM with states:StartExecution on the reporting state machine>",
+    "Input": "{\"semester\": \"2026-FALL\", \"windowMinutes\": 5, \"scheduledTime\": \"<aws.scheduler.scheduled-time>\"}",
+    "RetryPolicy": { "MaximumRetryAttempts": 2, "MaximumEventAgeInSeconds": 300 }
+  },
+  "_notes": [
+    "rate(5 minutes) is for the demonstration. In production use rate(1 hour) or a daily cron during the registration period, and set ReportWindowMinutes to the same length.",
+    "<aws.scheduler.scheduled-time> is replaced by EventBridge Scheduler with the planned run time, which the report uses as the end of the reporting window.",
+    "Disable after the demo: sam deploy --parameter-overrides ReportScheduleState=DISABLED (or delete the stack)."
+  ]
+}

@@ -1,0 +1,18 @@
+{
+  "registrationId": "REG-T09",
+  "studentId": "STU-109",
+  "semester": "2026-FALL",
+  "courses": [
+    {
+      "courseId": "SE1101",
+      "sectionId": "01"
+    }
+  ],
+  "testOptions": {
+    "simulateFailure": {
+      "step": "CHECK_TUITION",
+      "type": "TRANSIENT",
+      "failTimes": 2
+    }
+  }
+}

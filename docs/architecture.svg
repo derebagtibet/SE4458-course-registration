@@ -1,0 +1,192 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1400 940" width="1400" height="940" font-family="Helvetica, Arial, sans-serif">
+  <defs>
+    <marker id="a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M0,0 L10,5 L0,10 z" fill="#37474f"/>
+    </marker>
+    <style>
+      .t{font-size:15px;fill:#1b1b1b}
+      .s{font-size:12.5px;fill:#37474f}
+      .h{font-size:17px;font-weight:bold;fill:#1b1b1b}
+      .ln{stroke:#37474f;stroke-width:1.8;fill:none;marker-end:url(#a)}
+      .dash{stroke:#37474f;stroke-width:1.5;fill:none;stroke-dasharray:6 4;marker-end:url(#a)}
+      .st{fill:#ffffff;stroke:#cc2264;stroke-width:1.3;rx:6}
+      .lam{fill:#fff4e5;stroke:#e07b00;stroke-width:1.3}
+    </style>
+  </defs>
+
+  <rect x="0" y="0" width="1400" height="940" fill="#fafafa"/>
+  <text x="30" y="40" class="h" style="font-size:22px">Serverless University Course Registration System - Architecture</text>
+  <text x="30" y="64" class="s">SE 4458 Assignment 3 - Tibet Derebağ - AWS SAM stack: S3, EventBridge, Step Functions (Standard), Lambda (Python 3.12), DynamoDB, EventBridge Scheduler</text>
+
+  <!-- Student upload -->
+  <rect x="30" y="110" width="150" height="70" rx="8" fill="#eceff1" stroke="#607d8b"/>
+  <text x="105" y="140" text-anchor="middle" class="t">Registration</text>
+  <text x="105" y="160" text-anchor="middle" class="t">JSON file</text>
+
+  <!-- S3 registration bucket -->
+  <rect x="220" y="100" width="180" height="90" rx="8" fill="#e8f5e9" stroke="#2e7d32" stroke-width="1.5"/>
+  <text x="310" y="128" text-anchor="middle" class="h">Amazon S3</text>
+  <text x="310" y="150" text-anchor="middle" class="s">Registration bucket</text>
+  <text x="310" y="168" text-anchor="middle" class="s">incoming/*.json</text>
+  <path d="M180 145 L218 145" class="ln"/>
+  <text x="199" y="137" text-anchor="middle" class="s">upload</text>
+
+  <!-- EventBridge rule -->
+  <rect x="450" y="95" width="230" height="100" rx="8" fill="#fce4ec" stroke="#ad1457" stroke-width="1.5"/>
+  <text x="565" y="122" text-anchor="middle" class="h">Amazon EventBridge</text>
+  <text x="565" y="143" text-anchor="middle" class="s">Rule: aws.s3 / Object Created</text>
+  <text x="565" y="160" text-anchor="middle" class="s">bucket = registration bucket</text>
+  <text x="565" y="177" text-anchor="middle" class="s">key = incoming/*.json, size &gt; 0</text>
+  <path d="M400 145 L448 145" class="ln"/>
+  <text x="424" y="137" text-anchor="middle" class="s">event</text>
+
+  <!-- DLQ -->
+  <rect x="730" y="110" width="150" height="60" rx="8" fill="#ede7f6" stroke="#5e35b1"/>
+  <text x="805" y="135" text-anchor="middle" class="t">Amazon SQS</text>
+  <text x="805" y="155" text-anchor="middle" class="s">DLQ (failed targets)</text>
+  <path d="M680 140 L728 140" class="dash"/>
+
+  <!-- Registration workflow -->
+  <rect x="30" y="230" width="860" height="400" rx="12" fill="#fdf2f7" stroke="#cc2264" stroke-width="2"/>
+  <text x="50" y="258" class="h">AWS Step Functions - Registration workflow (Standard)</text>
+  <path d="M565 195 L565 228" class="ln"/>
+  <text x="575" y="216" class="s">StartExecution</text>
+
+  <g class="t">
+    <rect x="50" y="280" width="130" height="44" class="st"/><text x="115" y="300" text-anchor="middle" class="t">LoadRequest</text><text x="115" y="316" text-anchor="middle" class="s">Task</text>
+    <rect x="200" y="280" width="150" height="44" class="st"/><text x="275" y="300" text-anchor="middle" class="t">ClaimRegistration</text><text x="275" y="316" text-anchor="middle" class="s">Task (idempotency)</text>
+    <rect x="370" y="280" width="140" height="44" class="st"/><text x="440" y="300" text-anchor="middle" class="t">IsDuplicate?</text><text x="440" y="316" text-anchor="middle" class="s">Choice</text>
+    <rect x="530" y="280" width="140" height="44" class="st"/><text x="600" y="300" text-anchor="middle" class="t">IsRequestValid?</text><text x="600" y="316" text-anchor="middle" class="s">Choice</text>
+    <rect x="700" y="280" width="170" height="44" class="st"/><text x="785" y="300" text-anchor="middle" class="t">DuplicateIgnored</text><text x="785" y="316" text-anchor="middle" class="s">Succeed</text>
+  </g>
+  <path d="M180 302 L198 302" class="ln"/>
+  <path d="M350 302 L368 302" class="ln"/>
+  <path d="M510 302 L528 302" class="ln"/>
+  <path d="M440 280 C440 262 785 262 785 278" class="dash"/>
+  <text x="612" y="262" class="s">duplicate</text>
+
+  <!-- parallel -->
+  <rect x="50" y="350" width="330" height="128" rx="8" fill="#fff" stroke="#cc2264" stroke-dasharray="5 3"/>
+  <text x="60" y="368" class="s" font-weight="bold">StudentChecks - Parallel</text>
+  <rect x="60" y="378" width="100" height="40" class="st"/><text x="110" y="402" text-anchor="middle" class="s">Eligibility</text>
+  <rect x="168" y="378" width="100" height="40" class="st"/><text x="218" y="402" text-anchor="middle" class="s">Tuition</text>
+  <rect x="276" y="378" width="96" height="40" class="st"/><text x="324" y="396" text-anchor="middle" class="s">Student</text><text x="324" y="410" text-anchor="middle" class="s">context</text>
+  <rect x="60" y="430" width="312" height="38" class="st"/><text x="216" y="454" text-anchor="middle" class="s">AreStudentChecksPassed? - Choice</text>
+  <path d="M600 324 L600 338 L215 338 L215 348" class="ln"/>
+  <text x="420" y="334" class="s">valid</text>
+
+  <!-- map -->
+  <rect x="410" y="350" width="200" height="60" rx="8" fill="#fff" stroke="#cc2264" stroke-dasharray="5 3"/>
+  <text x="510" y="372" text-anchor="middle" class="s" font-weight="bold">EvaluateCourses - Map</text>
+  <text x="510" y="392" text-anchor="middle" class="s">EvaluateCourse per course</text>
+  <path d="M372 449 L392 449 L392 380 L408 380" class="ln"/>
+  <text x="396" y="425" class="s">pass</text>
+
+  <rect x="640" y="350" width="230" height="44" class="st"/><text x="755" y="370" text-anchor="middle" class="t">PlanEnrollment</text><text x="755" y="386" text-anchor="middle" class="s">timetable + credit limit</text>
+  <path d="M610 375 L638 375" class="ln"/>
+
+  <rect x="640" y="410" width="230" height="40" class="st"/><text x="755" y="435" text-anchor="middle" class="s">HasCoursesToEnroll? - Choice</text>
+  <path d="M755 394 L755 408" class="ln"/>
+
+  <rect x="640" y="466" width="230" height="56" rx="8" fill="#fff" stroke="#cc2264" stroke-dasharray="5 3"/>
+  <text x="755" y="488" text-anchor="middle" class="s" font-weight="bold">EnrollCourses - Map</text>
+  <text x="755" y="506" text-anchor="middle" class="s">EnrollCourse (DynamoDB transaction)</text>
+  <path d="M755 450 L755 464" class="ln"/>
+
+  <rect x="350" y="540" width="200" height="44" class="st"/><text x="450" y="560" text-anchor="middle" class="t">FinalizeRegistration</text><text x="450" y="576" text-anchor="middle" class="s">Task (persist result)</text>
+  <path d="M640 494 L520 494 L520 538" class="ln"/>
+  <path d="M216 468 L216 562 L348 562" class="ln"/>
+  <text x="222" y="520" class="s">rejected / invalid</text>
+
+  <rect x="580" y="540" width="140" height="44" class="st"/><text x="650" y="560" text-anchor="middle" class="t">SendNotification</text><text x="650" y="576" text-anchor="middle" class="s">Task (simulated)</text>
+  <path d="M550 562 L578 562" class="ln"/>
+  <rect x="740" y="540" width="130" height="44" class="st"/><text x="805" y="560" text-anchor="middle" class="t">Completed</text><text x="805" y="576" text-anchor="middle" class="s">Succeed</text>
+  <path d="M720 562 L738 562" class="ln"/>
+  <text x="580" y="602" class="s">on failure: mark notification FAILED, still Succeed</text>
+
+  <rect x="50" y="586" width="270" height="34" class="st" style="stroke:#b71c1c"/>
+  <text x="185" y="608" text-anchor="middle" class="s">Catch (all steps): HandleFailure -&gt; Fail</text>
+  <text x="340" y="620" class="s">Retry: TransientServiceError, Lambda errors - backoff x2, jitter</text>
+
+  <!-- Lambda column -->
+  <rect x="930" y="230" width="210" height="400" rx="12" fill="#fff8ee" stroke="#e07b00" stroke-width="2"/>
+  <text x="1035" y="258" text-anchor="middle" class="h">AWS Lambda (14)</text>
+  <g class="s">
+    <text x="945" y="284">load_request</text>
+    <text x="945" y="304">claim_registration</text>
+    <text x="945" y="324">check_student_eligibility</text>
+    <text x="945" y="344">check_tuition</text>
+    <text x="945" y="364">load_student_context</text>
+    <text x="945" y="384">evaluate_course</text>
+    <text x="945" y="404">plan_enrollment</text>
+    <text x="945" y="424">enroll_course</text>
+    <text x="945" y="444">finalize_registration</text>
+    <text x="945" y="464">send_notification</text>
+    <text x="945" y="484">handle_failure</text>
+    <text x="945" y="514">report_registration_stats</text>
+    <text x="945" y="534">report_section_occupancy</text>
+    <text x="945" y="554">publish_report</text>
+    <text x="945" y="590">+ regcommon layer</text>
+    <text x="945" y="608">(rules, validation, db)</text>
+  </g>
+  <path d="M890 420 L928 420" class="ln"/>
+  <text x="909" y="412" text-anchor="middle" class="s">invoke</text>
+
+  <!-- DynamoDB -->
+  <rect x="1180" y="230" width="190" height="400" rx="12" fill="#e3f2fd" stroke="#1565c0" stroke-width="2"/>
+  <text x="1275" y="258" text-anchor="middle" class="h">Amazon DynamoDB</text>
+  <g class="s">
+    <text x="1195" y="288">Students</text>
+    <text x="1195" y="310">Courses (+prerequisites)</text>
+    <text x="1195" y="332">CourseSections</text>
+    <text x="1195" y="354">AcademicHistory</text>
+    <text x="1195" y="376">Enrollments</text>
+    <text x="1195" y="398">StudentTerms (credits)</text>
+    <text x="1195" y="420">Registrations</text>
+    <text x="1195" y="438">  + GSI SemesterIndex</text>
+    <text x="1195" y="460">RegistrationItems</text>
+    <text x="1195" y="500">On-demand capacity</text>
+    <text x="1195" y="518">Conditional writes and</text>
+    <text x="1195" y="536">TransactWriteItems for</text>
+    <text x="1195" y="554">capacity, credits and</text>
+    <text x="1195" y="572">duplicate protection</text>
+  </g>
+  <path d="M1140 420 L1178 420" class="ln"/>
+  <path d="M1178 440 L1142 440" class="ln"/>
+  <text x="1160" y="412" text-anchor="middle" class="s">r/w</text>
+
+  <!-- Reporting -->
+  <rect x="30" y="680" width="180" height="90" rx="8" fill="#fce4ec" stroke="#ad1457" stroke-width="1.5"/>
+  <text x="120" y="706" text-anchor="middle" class="h">EventBridge</text>
+  <text x="120" y="726" text-anchor="middle" class="h">Scheduler</text>
+  <text x="120" y="748" text-anchor="middle" class="s">rate(5 minutes)</text>
+
+  <rect x="250" y="660" width="640" height="140" rx="12" fill="#fdf2f7" stroke="#cc2264" stroke-width="2"/>
+  <text x="270" y="686" class="h">AWS Step Functions - Reporting workflow (Standard)</text>
+  <path d="M210 725 L248 725" class="ln"/>
+  <rect x="270" y="705" width="120" height="44" class="st"/><text x="330" y="725" text-anchor="middle" class="t">Prepare</text><text x="330" y="741" text-anchor="middle" class="s">Pass</text>
+  <rect x="410" y="698" width="250" height="90" rx="8" fill="#fff" stroke="#cc2264" stroke-dasharray="5 3"/>
+  <text x="420" y="716" class="s" font-weight="bold">CollectReportData - Parallel</text>
+  <rect x="420" y="726" width="112" height="50" class="st"/><text x="476" y="748" text-anchor="middle" class="s">Registration</text><text x="476" y="764" text-anchor="middle" class="s">stats</text>
+  <rect x="540" y="726" width="112" height="50" class="st"/><text x="596" y="748" text-anchor="middle" class="s">Section</text><text x="596" y="764" text-anchor="middle" class="s">occupancy</text>
+  <rect x="690" y="705" width="180" height="44" class="st"/><text x="780" y="725" text-anchor="middle" class="t">PublishReport</text><text x="780" y="741" text-anchor="middle" class="s">Task</text>
+  <path d="M390 727 L408 727" class="ln"/>
+  <path d="M660 727 L688 727" class="ln"/>
+
+  <rect x="930" y="690" width="210" height="80" rx="8" fill="#e8f5e9" stroke="#2e7d32" stroke-width="1.5"/>
+  <text x="1035" y="716" text-anchor="middle" class="h">Amazon S3</text>
+  <text x="1035" y="738" text-anchor="middle" class="s">Reports bucket</text>
+  <text x="1035" y="756" text-anchor="middle" class="s">reports/2026-FALL/*.json|csv</text>
+  <path d="M890 730 L928 730" class="ln"/>
+  <path d="M1180 600 L1160 600 L1160 830 L560 830 L560 802" class="dash"/>
+  <text x="610" y="848" class="s">reporting functions read DynamoDB (Query on SemesterIndex, Scan of sections)</text>
+
+  <!-- monitoring -->
+  <rect x="1180" y="680" width="190" height="90" rx="8" fill="#f3e5f5" stroke="#6a1b9a"/>
+  <text x="1275" y="706" text-anchor="middle" class="h">CloudWatch</text>
+  <text x="1275" y="726" text-anchor="middle" class="s">Logs (ALL), X-Ray,</text>
+  <text x="1275" y="744" text-anchor="middle" class="s">ExecutionsFailed alarm</text>
+
+  <text x="30" y="880" class="s">Notes: reports go to a separate bucket and the rule only matches the registration bucket, so there is no recursive execution.</text>
+  <text x="30" y="900" class="s">Dashed arrows: optional / failure paths. Student-level failures reject the whole request; course-level failures reject only that course (partial approval).</text>
+</svg>

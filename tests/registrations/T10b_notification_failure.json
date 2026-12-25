@@ -1,0 +1,17 @@
+{
+  "registrationId": "REG-T10B",
+  "studentId": "STU-113",
+  "semester": "2026-FALL",
+  "courses": [
+    {
+      "courseId": "SE1101",
+      "sectionId": "01"
+    }
+  ],
+  "testOptions": {
+    "simulateFailure": {
+      "step": "NOTIFY",
+      "type": "PERMANENT"
+    }
+  }
+}
