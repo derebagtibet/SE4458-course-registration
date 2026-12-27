@@ -1,7 +1,7 @@
 # Serverless University Course Registration System
 
 **SE 4458 – Software for Large Scale Systems · Assignment 3 (Workflows)**
-**Student:** Tibet Derebağ · **Student ID:** 23070006024 · **Demo video:** `<YouTube unlisted / Google Drive link>`
+**Student:** Tibet Derebağ · **Student ID:** 23070006024 · **Demo video:** [youtube.com/watch?v=m1Cr9QMWJHc](https://www.youtube.com/watch?v=m1Cr9QMWJHc)
 
 An event-driven, serverless course registration system on AWS. A student's registration request is uploaded to Amazon S3 as a JSON file; Amazon EventBridge starts an AWS Step Functions workflow that validates the request, checks the student and every requested course in parallel / with a Map state, enrols the approved courses atomically in Amazon DynamoDB and sends a (simulated) notification. A second workflow, started every 5 minutes by Amazon EventBridge Scheduler, writes a registration and occupancy report to S3.
 
